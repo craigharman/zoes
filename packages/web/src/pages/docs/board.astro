@@ -67,11 +67,15 @@ const boardFig = figure({
 				<p>Open the ticket's menu and click <strong>Close ticket</strong>. The ticket's worktree and session stay. A merged pull request or a deleted worktree also closes the ticket. To bring a closed ticket back, click <strong>Restore</strong>.</p>
 
 				<h2 id="manage-tickets-from-a-chat">Manage tickets from a chat</h2>
-				<p>In a <a href="/docs/tools">chat with Zoes's tools</a>, ask for what you want:</p>
-				<pre><code>Add a ticket: fix the flaky login test.
+				<p>In a <a href="/docs/tools">chat with Zoes's tools</a>, ask the agent to find tickets by text, column, label, priority, agent or base branch. You can also ask it to read a ticket's activity, add a comment or attach a file.</p>
+				<pre><code>Add a ticket to fix the flaky login test.
+Give the login tickets the Bug label and high priority.
+Move tickets 12 and 13 to In review.
+Start ticket 12 in plan mode with Claude.
 Complete all tickets.</code></pre>
-				<p>The agent works on the tickets of the chat's own project unless you name another or ask for all projects. A new ticket goes into <strong>To do</strong>. The agent starts tickets only when you ask. Completing a ticket moves it to <strong>Done</strong>. Tickets whose agent is still working or needs you are skipped, and the agent tells you which.</p>
-				<p>A ticket started from a chat runs with no more access than that chat, and a chat can't start or edit a ticket set to run with more. A chat on another machine changes that machine's tickets, which this Board doesn't show.</p>
+				<p>The chat lists and updates groups of tickets in its own project. To work across projects, ask for all projects. Outside a project, name a project or explicitly ask for all of them. Tickets on another machine belong to that machine's Board.</p>
+				<p>A new ticket waits in <strong>To do</strong>. Starting one queues it. You can choose the model, effort and plan mode when the agent supports them. Moving a ticket to a column takes it out of the queue. Completing it moves it to <strong>Done</strong>. When moving or closing tickets, the chat skips busy ones unless you include them explicitly. Moving or closing a ticket leaves its session running. Restoring a ticket closed in the queue puts it back in line.</p>
+				<p>A chat can only edit or start tickets within its own access level. You need Full access to edit queued tickets, change their order or set how many tickets run at once across all projects.</p>
 
 				<h2 id="manage-tickets-from-the-command-line">Manage tickets from the command line</h2>
 				<p>The <code>zoes</code> command adds, reads, edits, and deletes tickets. For example, to add a ticket and start it:</p>
