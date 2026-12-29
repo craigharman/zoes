@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"database/sql"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -19,6 +20,12 @@ import (
 
 // boardFixture is a session with access in the Project api, beside one called web and those at more, over a real Board.
 func boardFixture(t *testing.T, access string, more ...string) (*fixture, *board.Store) {
+	t.Helper()
+	f, b, _ := boardDatabase(t, access, more...)
+	return f, b
+}
+
+func boardDatabase(t *testing.T, access string, more ...string) (*fixture, *board.Store, *sql.DB) {
 	t.Helper()
 	root := filepath.Join(filepath.VolumeName(os.TempDir()), "/code")
 	api, web := filepath.Join(root, "api"), filepath.Join(root, "web")
@@ -48,7 +55,7 @@ func boardFixture(t *testing.T, access string, more ...string) (*fixture, *board
 	f := newFixtureAs(t, "working", access)
 	f.host.board, f.host.files = store, reg.Load()
 	f.host.parent.Cwd, f.host.parent.Tree = api, api
-	return f, store
+	return f, store, db
 }
 
 func (f *fixture) add(t *testing.T, project, prompt string) int64 {
@@ -197,8 +204,64 @@ func TestAListIsTheSessionsProjectsUnlessItAsksForAnotherOrAll(t *testing.T) {
 		}
 	}
 	f.host.parent.Cwd, f.host.parent.Tree = filepath.Join(filepath.VolumeName(os.TempDir()), "/elsewhere"), ""
-	if got := listedNumbers(f.ok(t, "zoes_ticket_list", `{}`)); !slices.Equal(got, []int64{api, web}) {
-		t.Errorf("outside a project listed %v", got)
+	if sc, isErr := f.call(t, "zoes_ticket_list", `{}`); !isErr || errorCode(sc) != proto.CodeUnknownProject {
+		t.Errorf("outside a project got %v", sc)
+	}
+	for args, want := range map[string][]int64{`{"project":"web"}`: {web}, `{"allProjects":true}`: {api, web}} {
+		if got := listedNumbers(f.ok(t, "zoes_ticket_list", args)); !slices.Equal(got, want) {
+			t.Errorf("outside a project %s listed %v, want %v", args, got, want)
+		}
+	}
+}
+
+func TestATicketListAppliesAllFiltersAndUsesTheDisplayedColumn(t *testing.T) {
+	f, b := boardFixture(t, "ask")
+	f.ok(t, "zoes_ticket_save", `{"prompt":"Fix login","agent":"codex","priority":4,"labels":["Bug"],"base":"dev"}`)
+	f.add(t, "api", "Fix login")
+	n := f.add(t, "api", "Merged")
+	if err := b.Pick(ticketOf(t, b, n).ID, "merged", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	for args, want := range map[string][]int64{
+		`{}`: {1, 2}, `{"column":"merged"}`: {n}, `{"closed":true}`: {1, 2, n},
+		`{"agent":"codex"}`: {1}, `{"label":"BUG"}`: {1}, `{"priority":0}`: {2}, `{"base":""}`: {2},
+		`{"label":"Bug","priority":0}`:                                {},
+		`{"base":"dev","priority":4,"query":"LOGIN","column":"todo"}`: {1},
+	} {
+		if got := listedNumbers(f.ok(t, "zoes_ticket_list", args)); !slices.Equal(got, want) {
+			t.Errorf("%s listed %v, want %v", args, got, want)
+		}
+	}
+}
+
+func TestATicketListPagesByNumberBeyondTwoHundredMatches(t *testing.T) {
+	f, b := boardFixture(t, "ask")
+	for range 201 {
+		if _, err := b.Save(proto.Ticket{Title: "Fix", Prompt: "Fix", Folder: f.host.parent.Tree, Provider: "claude"}, false, time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.add(t, "web", "Other")
+	page := f.ok(t, "zoes_ticket_list", `{}`)
+	if got := listedNumbers(page); len(got) != 200 || got[0] != 1 || got[199] != 200 || page["nextAfter"] != float64(200) || page["total"] != float64(201) {
+		t.Fatalf("listed %d, nextAfter %v, total %v", len(got), page["nextAfter"], page["total"])
+	}
+	last := f.ok(t, "zoes_ticket_list", `{"after":200,"limit":1}`)
+	if !slices.Equal(listedNumbers(last), []int64{201}) || last["nextAfter"] != nil || last["total"] != float64(201) {
+		t.Fatalf("last page %v", last)
+	}
+	short := f.ok(t, "zoes_ticket_list", `{"after":2,"limit":1}`)
+	if !slices.Equal(listedNumbers(short), []int64{3}) || short["nextAfter"] != float64(3) {
+		t.Fatalf("short page %v", short)
+	}
+}
+
+func TestATicketListRejectsInvalidFiltersAndAmbiguousScope(t *testing.T) {
+	f, _ := boardFixture(t, "ask")
+	for _, args := range []string{`{"project":"api","allProjects":true}`, `{"column":"invalid"}`, `{"priority":-1}`, `{"priority":5}`, `{"after":-1}`, `{"limit":0}`, `{"limit":201}`} {
+		if sc, isErr := f.call(t, "zoes_ticket_list", args); !isErr || errorCode(sc) != orch.CodeInvalid {
+			t.Errorf("%s got %v", args, sc)
+		}
 	}
 }
 
@@ -307,5 +370,24 @@ func TestOnlyAGitRepositoryTakesATicket(t *testing.T) {
 	sc, isErr := f.call(t, "zoes_ticket_save", `{"prompt":"x"}`)
 	if !isErr || !strings.Contains(fmt.Sprint(sc), "git repository") {
 		t.Fatalf("got %v", sc)
+	}
+}
+
+func TestATicketTitleFitsTwoHundredCharactersBeforeClipping(t *testing.T) {
+	f, _ := boardFixture(t, "ask")
+	line := strings.Repeat("ệ", proto.MaxTicketTitle)
+	for prompt, want := range map[string]string{line: line, line + "x": clip(line, proto.MaxTicketTitle-1)} {
+		if got := f.ok(t, "zoes_ticket_save", fmt.Sprintf(`{"prompt":%q}`, prompt))["title"]; got != want {
+			t.Errorf("title %q, want %q", got, want)
+		}
+	}
+}
+
+func TestCreatingATicketOutsideAProjectAsksForOneProject(t *testing.T) {
+	f, _ := boardFixture(t, "ask")
+	f.host.parent.Cwd, f.host.parent.Tree = t.TempDir(), ""
+	sc, failed := f.call(t, "zoes_ticket_save", `{"prompt":"Pick a project"}`)
+	if !failed || errorCode(sc) != proto.CodeUnknownProject || strings.Contains(fmt.Sprint(sc), "allProjects") {
+		t.Fatal(sc)
 	}
 }

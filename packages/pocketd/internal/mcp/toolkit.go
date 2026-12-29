@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"pocketd/internal/board"
 	"pocketd/internal/browser"
 	"pocketd/internal/orch"
 	"pocketd/internal/proto"
@@ -89,15 +90,12 @@ type Board interface {
 	Snapshot() (tickets []proto.Ticket, limit int)
 	Ticket(id string) (proto.Ticket, bool)
 	Labels() ([]proto.BoardLabel, error)
-	AddLabel(name string, now time.Time) error
 	Comments(id string) ([]proto.TicketComment, error)
+	CommentFile(ticket string, id int64) (string, []byte, error)
 	Comment(id, request, author, body string, files []proto.CommentFileUpload, now time.Time) error
 	Events(id string) ([]proto.TicketEvent, error)
-	Log(id, actor, kind, value string, now time.Time) error
-	SaveIfUnchanged(t proto.Ticket, start bool, expected *int64, now time.Time) (proto.Ticket, error)
-	Pick(id, column string, now time.Time) error
-	Close(id, why string, now time.Time) error
-	Reopen(id string, now time.Time) error
+	Edit(actor string, before *proto.Ticket, now time.Time) board.Editor
+	SetLimit(n int) error
 }
 
 // Call is one tool call: who made it and with what.

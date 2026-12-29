@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -108,15 +109,30 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (r rpcRequest) uploadsTicketFiles() bool {
+	var p struct {
+		Name      string `json:"name"`
+		Arguments struct {
+			Files []struct{} `json:"files"`
+		} `json:"arguments"`
+	}
+	return r.Method == "tools/call" && json.Unmarshal(r.Params, &p) == nil && p.Name == "zoes_ticket_comment" && len(p.Arguments.Files) > 0
+}
+
 func (s *Server) post(w http.ResponseWriter, r *http.Request, g Grant, direct bool) {
-	body, err := io.ReadAll(io.LimitReader(r.Body, 4<<20))
+	// A single Board comment can carry 8 MiB of files, about 11 MiB in base64.
+	const maxUpload = 12 << 20
+	body, err := io.ReadAll(io.LimitReader(r.Body, maxUpload+1))
 	if err != nil {
 		http.Error(w, "bad body", http.StatusBadRequest)
 		return
 	}
-	trimmed := strings.TrimSpace(string(body))
+	if len(body) > maxUpload {
+		http.Error(w, "request too large", http.StatusRequestEntityTooLarge)
+		return
+	}
 	var reqs []rpcRequest
-	batch := strings.HasPrefix(trimmed, "[")
+	batch := bytes.HasPrefix(bytes.TrimSpace(body), []byte("["))
 	if batch {
 		err = json.Unmarshal(body, &reqs)
 	} else {
@@ -126,6 +142,10 @@ func (s *Server) post(w http.ResponseWriter, r *http.Request, g Grant, direct bo
 	}
 	if err != nil {
 		writeJSON(w, rpcResponse{JSONRPC: "2.0", ID: json.RawMessage("null"), Error: &rpcError{-32700, "parse error"}})
+		return
+	}
+	if len(body) > 4<<20 && (len(reqs) != 1 || !reqs[0].uploadsTicketFiles()) {
+		http.Error(w, "request too large", http.StatusRequestEntityTooLarge)
 		return
 	}
 	var out []rpcResponse
