@@ -198,7 +198,7 @@ func (s *Server) call(ctx context.Context, g Grant, direct bool, req rpcRequest)
 	case "ping":
 		res.Result = map[string]any{}
 	case "tools/list":
-		res.Result = map[string]any{"tools": s.Tools.List(g.Terminal, direct)}
+		res.Result = map[string]any{"tools": s.Tools.List(g, direct)}
 	case "tools/call":
 		var p struct {
 			Name      string          `json:"name"`

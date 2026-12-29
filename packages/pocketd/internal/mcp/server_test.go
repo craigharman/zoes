@@ -253,6 +253,25 @@ func TestBrowserIsAvailableBeforeToolSearch(t *testing.T) {
 	}
 }
 
+func TestCodexSeesBoardTicketsBeforeToolSearch(t *testing.T) {
+	f := newFixture(t)
+	token, err := f.tokens.Issue("t-parent", "codex")
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, out := f.rpc(t, "/mcp", token, `{"jsonrpc":"2.0","id":1,"method":"tools/list"}`)
+	names := toolNames(t, out)
+	for _, tool := range ticketTools() {
+		if !slices.Contains(names, tool.Name) {
+			t.Errorf("initial Codex tools missing %s", tool.Name)
+		}
+	}
+	k := NewToolkit(f.host)
+	if _, changed := k.Call(t.Context(), Grant{Terminal: "t-parent", Agent: "codex"}, "tool_search", json.RawMessage(`{"query":"tickets"}`)); changed {
+		t.Fatal("searching for tickets changed the Codex tool list")
+	}
+}
+
 func TestToolSearchListsTheToolsItFoundAndTellsTheStream(t *testing.T) {
 	f := newFixture(t)
 	ctx, cancel := context.WithCancel(context.Background())

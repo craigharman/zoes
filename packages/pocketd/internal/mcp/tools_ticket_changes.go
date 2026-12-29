@@ -303,8 +303,14 @@ func ticketSet(ctx context.Context, c *Call) (any, error) {
 }
 
 func (p ticketAction) apply(c *Call, edit board.Editor, t proto.Ticket, scoped map[int64]proto.Ticket) error {
-	if t.HoldsSlot() && !p.IncludeActive && p.Action != "start" {
-		return fail(orch.CodeConflict, "Its agent is still "+map[string]string{proto.TicketStarting: "starting", proto.TicketWorking: "working", proto.TicketNeedsYou: "waiting on the user"}[t.Status])
+	if !p.IncludeActive && p.Action != "start" && t.State == proto.TicketLive {
+		// A new turn can start before the scheduler observes it.
+		if a, ok := c.Host.Summary(t.AgentID); ok && !t.HoldsSlot() {
+			t.Status = a.Status
+		}
+		if t.HoldsSlot() {
+			return fail(orch.CodeConflict, "Its agent is still "+map[string]string{proto.TicketStarting: "starting", proto.TicketWorking: "working", proto.TicketNeedsYou: "waiting on the user"}[t.Status])
+		}
 	}
 	switch p.Action {
 	case "start":

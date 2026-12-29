@@ -183,15 +183,23 @@ type listed struct {
 	InputSchema json.RawMessage `json:"inputSchema"`
 }
 
-// List is what terminal's session sees in tools/list.
-func (k *Toolkit) List(terminal string, direct bool) []listed {
+// Codex can keep the initial list even after tool_search reports a change.
+func (t Tool) listedAtStart(agent string) bool {
+	return slices.Contains(Direct, t.Name) || slices.Contains(browserNames, t.Name) || agent == "codex" && t.Group == "tickets"
+}
+
+func (k *Toolkit) List(g Grant, direct bool) []listed {
 	var names []string
 	if direct {
 		names = slices.Clone(DirectOnly)
 	} else {
-		names = slices.Concat(Direct, browserNames)
+		for _, t := range k.tools {
+			if t.listedAtStart(g.Agent) {
+				names = append(names, t.Name)
+			}
+		}
 		k.mu.Lock()
-		for n := range k.loaded[terminal] {
+		for n := range k.loaded[g.Terminal] {
 			if !slices.Contains(names, n) {
 				names = append(names, n)
 			}
@@ -226,7 +234,7 @@ func (k *Toolkit) Call(ctx context.Context, g Grant, name string, args json.RawM
 		}
 		changed := false
 		for _, t := range found {
-			if !slices.Contains(browserNames, t.Name) && !k.loaded[g.Terminal][t.Name] {
+			if !t.listedAtStart(g.Agent) && !k.loaded[g.Terminal][t.Name] {
 				k.loaded[g.Terminal][t.Name], changed = true, true
 			}
 		}

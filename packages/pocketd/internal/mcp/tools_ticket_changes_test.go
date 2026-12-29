@@ -84,6 +84,26 @@ func TestAConcurrentClaimPreventsMovingAnActiveTicket(t *testing.T) {
 	}
 }
 
+func TestAMoveSkipsAnAgentBeforeTheBoardObservesItsNewTurn(t *testing.T) {
+	for _, tc := range []struct{ status, action, column string }{{"working", "inReview", "inReview"}, {"needsYou", "close", "closed"}} {
+		t.Run(tc.action, func(t *testing.T) {
+			f, b := boardFixture(t, "ask")
+			n := f.add(t, "api", "Check")
+			live(t, b, n, proto.TicketDone)
+			f.host.others["a1"] = proto.AgentSummary{ID: "a1", Status: tc.status}
+			args := `{"numbers":[%d],"action":%q,"includeActive":%t}`
+			r := f.ok(t, "zoes_ticket_set", fmt.Sprintf(args, n, tc.action, false))
+			if r["skipped"] != float64(1) || ticketOf(t, b, n).Column() != "done" {
+				t.Fatal(r)
+			}
+			r = f.ok(t, "zoes_ticket_set", fmt.Sprintf(args, n, tc.action, true))
+			if r["changed"] != float64(1) || ticketOf(t, b, n).Column() != tc.column {
+				t.Fatal(r)
+			}
+		})
+	}
+}
+
 func TestStartingATicketCannotRestoreAnOutdatedPrompt(t *testing.T) {
 	for _, tool := range []string{"zoes_ticket_save", "zoes_ticket_set"} {
 		t.Run(tool, func(t *testing.T) {

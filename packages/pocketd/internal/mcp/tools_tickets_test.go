@@ -127,7 +127,7 @@ func TestATicketFromAChatInAWorktreeGoesInTheWorktreesProject(t *testing.T) {
 	repo, tree := filepath.Join(root, "shop"), filepath.Join(root, "trees", "cute-boa")
 	for _, args := range [][]string{
 		{"init", "-q", repo},
-		{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-m", "one"},
+		{"-C", repo, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "one"},
 		{"-C", repo, "worktree", "add", "-q", tree},
 	} {
 		if out, err := gitcmd.Command(args...).CombinedOutput(); err != nil {
