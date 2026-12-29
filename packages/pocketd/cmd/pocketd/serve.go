@@ -403,6 +403,7 @@ func serve(sock, handed string) error {
 		log.Printf("skills: %v", err)
 	}
 	o.host.Sched = schedules{store: autos, scheduler: scheduler}
+	o.host.Tickets = tickets
 	o.server.Hooks = hooks(schedules{store: autos, scheduler: scheduler})
 	statePath := state.Path(d.Home)
 	writer := state.NewWriter(statePath, d.Snapshot)

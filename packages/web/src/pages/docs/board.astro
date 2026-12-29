@@ -66,6 +66,13 @@ const boardFig = figure({
 				<h2 id="close-a-ticket">Close a ticket</h2>
 				<p>Open the ticket's menu and click <strong>Close ticket</strong>. The ticket's worktree and session stay. A merged pull request or a deleted worktree also closes the ticket. To bring a closed ticket back, click <strong>Restore</strong>.</p>
 
+				<h2 id="manage-tickets-from-a-chat">Manage tickets from a chat</h2>
+				<p>In a <a href="/docs/tools">chat with Zoes's tools</a>, ask for what you want:</p>
+				<pre><code>Add a ticket: fix the flaky login test.
+Complete all tickets.</code></pre>
+				<p>The agent works on the tickets of the chat's own project unless you name another or ask for all projects. A new ticket goes into <strong>To do</strong>. The agent starts tickets only when you ask. Completing a ticket moves it to <strong>Done</strong>. Tickets whose agent is still working or needs you are skipped, and the agent tells you which.</p>
+				<p>A ticket started from a chat runs with no more access than that chat, and a chat can't start or edit a ticket set to run with more. A chat on another machine changes that machine's tickets, which this Board doesn't show.</p>
+
 				<h2 id="manage-tickets-from-the-command-line">Manage tickets from the command line</h2>
 				<p>The <code>zoes</code> command adds, reads, edits, and deletes tickets. For example, to add a ticket and start it:</p>
 				<pre><code>zoes ticket create --project app --start "Fix the flaky login test"</code></pre>

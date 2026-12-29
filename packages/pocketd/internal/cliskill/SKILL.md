@@ -76,4 +76,4 @@ Use a ticket for work the user will pick up or follow on the Board. Use a sessio
 - Don't delete a ticket unless the user asks.
 - Permission prompts are the user's. Never try to answer one.
 - Don't close a session you didn't create unless the user asks.
-- If `zoes` says a process inside a Zoes terminal can only read sessions, you are running inside Zoes. Don't retry; tell the user.
+- If `zoes` says a process inside a Zoes terminal can only read sessions, you are running inside Zoes. Don't retry. If you have Zoes's `tool_search` tool, use its tools instead: search `ticket` for the Board, `thread` for sessions. Otherwise tell the user.

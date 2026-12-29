@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -92,4 +93,17 @@ func TestABoardVerbWithoutTheCapIsMalformed(t *testing.T) {
 	if e := o.Board("limit", "l1", map[string]any{"limit": 2}); e.Type != "error" {
 		t.Fatalf("got %s", e.Raw)
 	}
+}
+
+func TestAChatAddsATicketAndCompletesItOnTheOwnersBoard(t *testing.T) {
+	h, phone, _, id := chatClaude(t, func(*Harness) {})
+	o := h.Owner(proto.CapBoard)
+	phone.Prompt(id, `mcp zoes_ticket_save {"prompt":"fix the login"}`)
+	x := o.WaitTicket("the chat's ticket", func(x proto.Ticket) bool { return x.Title == "fix the login" })
+	if x.State != proto.TicketTodo || x.Number == 0 {
+		t.Fatalf("got %+v", x)
+	}
+	h.eventually("the first turn over", func() bool { tl := timelineOf(phone, id); return len(tl) > 0 && tl[len(tl)-1] == "result" })
+	phone.Prompt(id, fmt.Sprintf(`mcp zoes_ticket_set {"numbers":[%d],"action":"done"}`, x.Number))
+	o.WaitTicket("the ticket done", func(now proto.Ticket) bool { return now.ID == x.ID && now.Picked == "done" })
 }

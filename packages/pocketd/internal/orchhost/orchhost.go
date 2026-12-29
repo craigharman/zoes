@@ -61,6 +61,7 @@ type Host struct {
 	// LoginEnv is the user's shell environment, for git.
 	LoginEnv func() []string
 	Sched    mcp.Schedules
+	Tickets  mcp.Board
 	// Hosts runs the sessions on linked hosts; nil links none.
 	Hosts *hosts.Manager
 	Envs  mcp.Environments
@@ -663,6 +664,10 @@ func outsideGit(f registry.File, cwd string) bool {
 }
 
 func (h *Host) Schedules() mcp.Schedules { return h.Sched }
+
+func (h *Host) Board() mcp.Board { return h.Tickets }
+
+func (h *Host) ProjectFile() registry.File { return h.Projects.Load() }
 
 func (h *Host) Environments() mcp.Environments { return h.Envs }
 

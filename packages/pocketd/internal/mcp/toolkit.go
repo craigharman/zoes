@@ -8,10 +8,12 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"pocketd/internal/browser"
 	"pocketd/internal/orch"
 	"pocketd/internal/proto"
+	"pocketd/internal/registry"
 	"pocketd/internal/timeline"
 )
 
@@ -48,6 +50,10 @@ type Host interface {
 	InBackground(session, id string) bool
 	TaskOf(session, toolUseID string) string
 	Schedules() Schedules
+	// Board is the user's tickets; nil when there is none.
+	Board() Board
+	// ProjectFile is the registered Projects.
+	ProjectFile() registry.File
 	// Environments is the linked hosts; nil when there are none to link.
 	Environments() Environments
 	// PR is the pull request of the branch checked out at tree, as gh last told, asking gh within ctx for a
@@ -76,6 +82,22 @@ type Schedules interface {
 	Delete(id string) error
 	RunNow(id string) (proto.Run, error)
 	Get(id string) (proto.Automation, bool)
+}
+
+// Board is the tickets, as the ticket tools see them.
+type Board interface {
+	Snapshot() (tickets []proto.Ticket, limit int)
+	Ticket(id string) (proto.Ticket, bool)
+	Labels() ([]proto.BoardLabel, error)
+	AddLabel(name string, now time.Time) error
+	Comments(id string) ([]proto.TicketComment, error)
+	Comment(id, request, author, body string, files []proto.CommentFileUpload, now time.Time) error
+	Events(id string) ([]proto.TicketEvent, error)
+	Log(id, actor, kind, value string, now time.Time) error
+	SaveIfUnchanged(t proto.Ticket, start bool, expected *int64, now time.Time) (proto.Ticket, error)
+	Pick(id, column string, now time.Time) error
+	Close(id, why string, now time.Time) error
+	Reopen(id string, now time.Time) error
 }
 
 // Call is one tool call: who made it and with what.
@@ -145,7 +167,7 @@ func NewToolkit(h Host) *Toolkit {
 	}
 	// Call answers tool_search itself; this entry only lists it.
 	k.tools["tool_search"] = Tool{Name: "tool_search", Group: "A",
-		Description: "Find Zoes's other orchestrator tools by what you want to do (send to a thread, read a thread, schedules, queue, fork, browser, simulator). The tools found are listed for this session from then on.",
+		Description: "Find Zoes's other orchestrator tools by what you want to do (send to a thread, read a thread, schedules, Board tickets, queue, fork, browser, simulator). The tools found are listed for this session from then on.",
 		Schema:      `{"type":"object","required":["query"],"properties":{"query":{"type":"string"}}}`}
 	return k
 }
