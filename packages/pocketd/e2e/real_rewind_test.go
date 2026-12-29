@@ -33,15 +33,16 @@ func realAgents(h *Harness) {
 		_, set := env[name]
 		return set && name != "HOME" || name == "CLAUDE_CODE_SANDBOXED"
 	})
-	var sh strings.Builder
+	var sh, fish strings.Builder
 	for name, value := range env {
 		if name != "HOME" {
 			h.Env = append(h.Env, name+"="+value)
 		}
 		fmt.Fprintf(&sh, "export %s='%s'\n", name, value)
+		fmt.Fprintf(&fish, "set -gx %s '%s'\n", name, value)
 	}
-	for _, name := range []string{".zshenv", ".bash_profile", ".profile"} {
-		if err := os.WriteFile(filepath.Join(h.Home, name), []byte(sh.String()), 0o644); err != nil {
+	for name, body := range map[string]string{".zshenv": sh.String(), ".bash_profile": sh.String(), ".profile": sh.String(), ".config/fish/config.fish": fish.String()} {
+		if err := os.WriteFile(filepath.Join(h.Home, name), []byte(body), 0o644); err != nil {
 			h.t.Fatal(err)
 		}
 	}
